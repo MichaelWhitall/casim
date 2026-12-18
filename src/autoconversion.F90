@@ -46,7 +46,7 @@ contains
 !   real(wp) :: k1, k2, k3
     real(wp) :: mu_qc ! < cloud shape parameter (currently only used diagnostically here)
     real(wp) :: cf_liquid
-    real(wp) :: bias, aut_l
+    real(wp) :: bias, aut_a, aut_l, aut_n
 
     integer :: k
     character(len=*), parameter :: RoutineName='RAUT'
@@ -65,13 +65,15 @@ contains
         fixed_cloud_number = fixed_cloud_number_rp
     end if
 
-    if (l_inhom_rain) then
-       ! Set exponent to use in the inhomogeneity scheme
-       if (l_kk00) then   ! KK 2000 formula
-          aut_l = 2.47
-       else               ! Kogan 2013 formula
-          aut_l = 4.22
-       end if
+    ! Set parameters in the autoconversion rate formula
+    if (l_kk00) then   ! KK 2000 formula
+       aut_a = 1350.0
+       aut_l = 2.47
+       aut_n = -1.79
+    else               ! Kogan 2013 formula
+       aut_a = 7.98e10
+       aut_l = 4.22
+       aut_n = -3.01
     end if
 
    do k = 1, ubound(qfields,1)
@@ -99,14 +101,9 @@ contains
 
     if (cloud_mass *cf_liquid> ql_small .and. &
          cloud_number * cf_liquid > nl_small) then
-      if (l_kk00) then
-         dmass = 1350.*cloud_mass**2.47*  &
-              (cloud_number/1.e6*rho(k,ixy_inner))**(-1.79)
-      else
-         ! new method, k13 scheme
-         dmass = 7.98e10*cloud_mass**4.22*  &
-              (cloud_number/1.e6*rho(k,ixy_inner))**(-3.01)
-      endif
+
+      dmass = aut_a*cloud_mass**aut_l*  &
+              (cloud_number/1.e6*rho(k,ixy_inner))**aut_n
 
       if (l_inhom_rain) then
          ! Enhance autoconversion to account for sub-grid inhomogeneity of the
