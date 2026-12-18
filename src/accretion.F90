@@ -64,7 +64,7 @@ contains
     real(wp) :: cf_liquid, cf_rain
 
 
-    real(wp) :: mu, n0, lam, bias, acc_l, acc_r
+    real(wp) :: mu, n0, lam, bias, acc_a, acc_l, acc_r
     logical :: l_kk_acw=.true.
 
     integer :: k ! local index for k
@@ -85,20 +85,21 @@ contains
         fixed_cloud_number = fixed_cloud_number_rp
     endif
 
-    if (l_inhom_rain) then
-       ! Set exponents to use in the inhomogeneity scheme
-       if (l_kk_acw) then
-          if (l_kk00) then   ! KK 2000 formula
-             acc_l = 1.15
-             acc_r = 1.15
-          else               ! Kogan 2013 formula
-             acc_l = 1.05
-             acc_r = 0.98
-          end if
-       else                  ! Sweep-out formula
-          acc_l = 1.0
-          acc_r = 1.0
+    ! Set parameters in the accretion rate formula
+    if (l_kk_acw) then
+       if (l_kk00) then   ! KK 2000 formula
+          acc_a = 67.0
+          acc_l = 1.15
+          acc_r = 1.15
+       else               ! Kogan 2013 formula
+          acc_a = 8.53
+          acc_l = 1.05
+          acc_r = 0.98
        end if
+    else                  ! Sweep-out formula
+       acc_a = 1.0
+       acc_l = 1.0
+       acc_r = 1.0
     end if
 
     do k = 1, ubound(qfields,1)
@@ -136,12 +137,12 @@ contains
           if (l_kk_acw) then
 
              if (l_kk00) then
-                ! Use KK accretion parametrisation
-                dmass = 67.0*(cloud_mass*rain_mass)**1.15
+                ! KK has acc_l = acc_r so we can save a ** call by factorising:
+                dmass = acc_a*(cloud_mass*rain_mass)**acc_l
 
              else
-                ! Use Kogan(2013) accretion parametrisation
-                dmass = 8.53*(cloud_mass**1.05)*(rain_mass**0.98)
+                ! Otherwise use different exponents for cloud and rain:
+                dmass = acc_a*(cloud_mass**acc_l)*(rain_mass**acc_r)
              endif
 
           else
